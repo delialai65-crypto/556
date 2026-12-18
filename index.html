@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>雲端書籤庫 — 網站連結儲存與權限管理平台</title>
+
+    <!-- 字體 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        @keyframes toastSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .toast-animate {
+            animation: toastSlideIn 0.22s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- 品牌 Logo（點擊回首頁） -->
+            <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 text-left group focus:outline-none">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-500 transition-colors">
+                    <i data-lucide="bookmark" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <span class="font-bold text-base sm:text-lg tracking-tight block leading-none">雲端書籤庫</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">連結收藏・權限控管・多端同步</span>
+                </div>
+            </button>
+
+            <!-- 中央導覽連結（桌面） -->
+            <nav class="hidden md:flex items-center gap-1 text-sm font-medium">
+                <button data-nav="landing" type="button" class="nav-link px-3.5 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
+                    首頁
+                </button>
+                <button data-nav="pricing" type="button" class="nav-link px-3.5 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
+                    方案與定價
+                </button>
+                <button data-nav="dashboard" type="button" class="nav-link px-3.5 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors">
+                    我的書籤庫
+                </button>
+            </nav>
+
+            <!-- 右側操作區 -->
+            <div class="flex items-center gap-2">
+                <!-- Firebase 專案設定按鈕 -->
+                <button id="openFirebaseConfigBtn" type="button" title="Firebase 專案設定" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                </button>
+
+                <!-- 主題切換 -->
+                <button id="themeToggleBtn" type="button" aria-label="切換深淺色主題" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                    <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+                    <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4"></i>
+                </button>
+
+                <!-- 未登入按鈕組 -->
+                <div id="guestAuthActions" class="flex items-center gap-2">
+                    <button id="openLoginBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                        登入
+                    </button>
+                    <button id="openRegisterBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/20 transition-colors">
+                        免費註冊
+                    </button>
+                </div>
+
+                <!-- 已登入會員狀態組 -->
+                <div id="userAuthActions" class="hidden items-center gap-2">
+                    <span id="navPlanBadge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
+                        免費版
+                    </span>
+                    <button id="headerAccountBtn" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-xs sm:text-sm font-medium">
+                        <span id="headerAvatarLetter" class="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">U</span>
+                        <span id="headerUserName" class="max-w-[110px] truncate">會員帳號</span>
+                    </button>
+                    <button id="logoutBtn" type="button" title="登出" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 手機版次級導覽列 -->
+        <div class="flex md:hidden items-center justify-around border-t border-slate-200/70 dark:border-slate-800/70 bg-white/90 dark:bg-slate-950/90 px-2 py-1.5 text-xs font-medium">
+            <button data-nav="landing" type="button" class="nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300">
+                <i data-lucide="home" class="w-3.5 h-3.5"></i>
+                <span>首頁</span>
+            </button>
+            <button data-nav="pricing" type="button" class="nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>方案定價</span>
+            </button>
+            <button data-nav="dashboard" type="button" class="nav-link flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+                <span>書籤庫</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12">
+
+        <!-- ========================================================= -->
+        <!-- 視圖 1：品牌首頁 (Landing Page)                             -->
+        <!-- ========================================================= -->
+        <section id="view-landing" class="view-section space-y-16">
+            <!-- Hero 主視覺 -->
+            <div class="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 px-6 py-12 sm:px-12 sm:py-16 shadow-sm">
+                <div class="max-w-3xl mx-auto text-center space-y-6">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                        <span>支援公開、私人、不公開三段權限・零預設範本空白開局</span>
+                    </div>
+
+                    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+                        把重要的網站連結，<br class="hidden sm:inline" />
+                        <span class="text-indigo-600 dark:text-indigo-400">有秩序地存進您的雲端書籤庫</span>
+                    </h1>
+
+                    <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                        告別散落在各瀏覽器與聊天紀錄裡的網址。隨時新增連結、自訂標籤與備註，自由切換「公開」、「私人」或「不公開」瀏覽權限，並透過雲端即時同步到您的所有裝置。
+                    </p>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                        <button id="heroStartBtn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25 transition-all">
+                            <span>立即免費開始使用</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                        <button id="heroLoginDirectBtn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 transition-all">
+                            <i data-lucide="log-in" class="w-4 h-4 text-indigo-500"></i>
+                            <span>登入真實帳號</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 張核心功能特色卡片 -->
+            <div class="space-y-6">
+                <div class="text-center max-w-xl mx-auto space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">為高效整理與精準分享而生</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">簡潔直覺的操作介面，讓每一筆網站連結都清楚可控。</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- 特色 1 -->
+                    <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 space-y-3 shadow-sm">
+                        <div class="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <i data-lucide="lock-keyhole" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold">公開 / 私人 / 不公開三段權限</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                            每則連結皆可獨立標記為公開分享、私人收藏或不公開草稿，並支援卡片內一鍵即時切換，權限狀態一目了然。
+                        </p>
+                    </div>
+
+                    <!-- 特色 2 -->
+                    <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 space-y-3 shadow-sm">
+                        <div class="w-11 h-11 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                            <i data-lucide="cloud" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold">雲端即時同步與獨立空間</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                            每位會員擁有獨立的雲端書籤庫與會員方案紀錄，新增、編輯或刪除連結後即時更新，跨裝置隨時接續整理。
+                        </p>
+                    </div>
+
+                    <!-- 特色 3 -->
+                    <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 space-y-3 shadow-sm">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                            <i data-lucide="search" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold">多維度篩選與極速搜尋</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                            依權限頁籤快速切換檢視，並支援標題、網址、備註與分類標籤即時搜尋，再多連結也能秒速定位。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 首頁方案價格預覽 -->
+            <div class="space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">彈性會員方案</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">從免費版開始體驗，需要更多容量時隨時升級。</p>
+                    </div>
+                    <button data-nav="pricing" type="button" class="self-start sm:self-auto inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                        <span>查看完整方案比較與付款</span>
+                        <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div id="landingPricingGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 視圖 2：書籤管理工作台 (Dashboard)                          -->
+        <!-- ========================================================= -->
+        <section id="view-dashboard" class="view-section hidden space-y-6">
+            <!-- 頂部工作台標題與操作列 -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 shadow-sm">
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-2xl font-bold tracking-tight">我的書籤庫</h2>
+                        <span id="dashboardPlanBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                            免費版
+                        </span>
+                        <span id="quotaBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            已使用 0 / 10 筆
+                        </span>
+                    </div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">
+                        管理您的網站連結與公開、私人、不公開權限設定。
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button id="dashboardUpgradeBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors">
+                        <i data-lucide="crown" class="w-4 h-4"></i>
+                        <span>升級方案</span>
+                    </button>
+                    <button id="openAddBookmarkBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>新增連結</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 篩選頁籤與搜尋列 -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <!-- 權限篩選頁籤 -->
+                <div id="filterTabs" class="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900">
+                    <button data-filter="all" type="button" class="filter-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-colors">
+                        全部 <span id="count-all" class="ml-1 opacity-85">0</span>
+                    </button>
+                    <button data-filter="public" type="button" class="filter-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        公開 <span id="count-public" class="ml-1 text-xs opacity-75">0</span>
+                    </button>
+                    <button data-filter="private" type="button" class="filter-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        私人 <span id="count-private" class="ml-1 text-xs opacity-75">0</span>
+                    </button>
+                    <button data-filter="unlisted" type="button" class="filter-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        不公開 <span id="count-unlisted" class="ml-1 text-xs opacity-75">0</span>
+                    </button>
+                </div>
+
+                <!-- 即時搜尋輸入框 -->
+                <div class="relative w-full md:w-80">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input id="searchInput" type="text" placeholder="搜尋標題、網址、備註或標籤..." class="w-full pl-10 pr-9 py-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 transition-all" />
+                    <button id="clearSearchBtn" type="button" title="清除搜尋" class="hidden text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute right-3 top-1/2 -translate-y-1/2">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 載入中狀態 -->
+            <div id="loadingState" class="hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
+                <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p class="text-sm text-slate-500 dark:text-slate-400">正在同步您的雲端書籤資料...</p>
+            </div>
+
+            <!-- 空狀態（無任何預設範本/假資料） -->
+            <div id="emptyState" class="hidden rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-12 text-center space-y-4">
+                <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
+                    <i data-lucide="bookmark-plus" class="w-7 h-7"></i>
+                </div>
+                <div class="space-y-1 max-w-md mx-auto">
+                    <h3 id="emptyStateTitle" class="text-lg font-bold">目前還沒有任何網站連結</h3>
+                    <p id="emptyStateDesc" class="text-sm text-slate-500 dark:text-slate-400">
+                        您的書籤庫目前是乾淨的空白狀態，點擊下方按鈕新增第一筆網站連結，並自由設定公開、私人或不公開權限。
+                    </p>
+                </div>
+                <button id="emptyAddBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>新增第一筆連結</span>
+                </button>
+            </div>
+
+            <!-- 書籤卡片網格 -->
+            <div id="bookmarksGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 視圖 3：會員方案與購買付款 (Pricing)                        -->
+        <!-- ========================================================= -->
+        <section id="view-pricing" class="view-section hidden space-y-8">
+            <div class="text-center max-w-2xl mx-auto space-y-3">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>會員方案與升級</span>
+                </span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">選擇適合您的書籤容量方案</h2>
+                <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400">
+                    年繳方案享 8 折優惠，升級後立即解鎖連結額度並寫入您的會員帳戶。
+                </p>
+
+                <!-- 月繳 / 年繳切換 -->
+                <div class="pt-3 flex items-center justify-center">
+                    <div class="inline-flex items-center p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                        <button id="billingMonthlyBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-colors">
+                            月繳方案
+                        </button>
+                        <button id="billingYearlyBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5">
+                            <span>年繳方案</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">省 20%</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pricingCardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 視圖 4：會員中心與訂單紀錄 (Account)                        -->
+        <!-- ========================================================= -->
+        <section id="view-account" class="view-section hidden space-y-6">
+            <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-slate-800/70">
+                    <div class="flex items-center gap-4">
+                        <div id="accountAvatarLetter" class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl font-bold shadow-md shadow-indigo-600/20">
+                            U
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 id="accountDisplayName" class="text-xl font-bold">會員帳號</h2>
+                                <span id="accountPlanBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                                    免費版
+                                </span>
+                            </div>
+                            <p id="accountEmail" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">-</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button id="accountGoPricingBtn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors">
+                            管理 / 升級方案
+                        </button>
+                        <button id="accountLogoutBtn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                            登出帳號
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
+                    <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/60 dark:border-slate-700/60">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">目前書籤使用額度</p>
+                        <p id="accountQuotaText" class="text-lg font-bold mt-1">0 / 10 筆</p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/60 dark:border-slate-700/60">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">方案有效期限</p>
+                        <p id="accountExpiresText" class="text-lg font-bold mt-1">永久免費</p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/60 dark:border-slate-700/60">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">資料儲存模式</p>
+                        <p id="accountStorageMode" class="text-lg font-bold mt-1">Firebase 真實雲端</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 歷史付款訂單紀錄 -->
+            <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold">付款與升級紀錄</h3>
+                    <span class="text-xs text-slate-400">模擬付款測試紀錄</span>
+                </div>
+
+                <div id="ordersEmptyState" class="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                    尚無任何付款升級紀錄。
+                </div>
+
+                <div id="ordersTableWrapper" class="hidden overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                                <th class="py-3 pr-4 font-semibold">日期</th>
+                                <th class="py-3 px-4 font-semibold">方案名稱</th>
+                                <th class="py-3 px-4 font-semibold">週期</th>
+                                <th class="py-3 px-4 font-semibold">付款方式</th>
+                                <th class="py-3 px-4 font-semibold">金額</th>
+                                <th class="py-3 pl-4 font-semibold">狀態</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ordersTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="border-t border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-950/70 mt-16">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <p>© <span id="footerYear"></span> 雲端書籤庫．保留所有權利。</p>
+            <p>支援公開 / 私人 / 不公開權限設定・付款流程為模擬測試環境</p>
+        </div>
+    </footer>
+
+    <!-- Toast 通知容器 -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ========================================================= -->
+    <!-- Modal 1: 登入 / 註冊視窗                                  -->
+    <!-- ========================================================= -->
+    <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 id="authModalTitle" class="text-xl font-bold">登入您的帳號</h3>
+                    <p id="authModalSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">登入後即可同步並管理您的雲端書籤庫</p>
+                </div>
+                <button data-close="authModal" type="button" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 登入 / 註冊切換 -->
+            <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 text-xs sm:text-sm font-semibold">
+                <button id="switchToLoginTab" type="button" class="py-2 rounded-xl bg-white dark:bg-slate-900 shadow-sm transition-all">
+                    登入
+                </button>
+                <button id="switchToRegisterTab" type="button" class="py-2 rounded-xl text-slate-500 dark:text-slate-400 transition-all">
+                    註冊新帳號
+                </button>
+            </div>
+
+            <!-- 錯誤與診斷提示框 -->
+            <div id="authErrorBox" class="hidden rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-600 dark:text-rose-300 space-y-2">
+                <div class="flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <p id="authErrorText" class="leading-relaxed"></p>
+                </div>
+                <button id="authOpenConfigBtn" type="button" class="w-full py-2 px-3 rounded-xl font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">
+                    開啟 Firebase 專案設定
+                </button>
+            </div>
+
+            <!-- 多種真實一鍵登入按鈕 -->
+            <div class="space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button id="googleLoginBtn" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.21z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                        </svg>
+                        <span>Google</span>
+                    </button>
+
+                    <button id="githubLoginBtn" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-medium transition-colors">
+                        <i data-lucide="github" class="w-4 h-4 shrink-0"></i>
+                        <span>GitHub</span>
+                    </button>
+
+                    <button id="appleLoginBtn" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-medium transition-colors">
+                        <i data-lucide="apple" class="w-4 h-4 shrink-0"></i>
+                        <span>Apple</span>
+                    </button>
+                </div>
+
+                <button id="anonymousRealLoginBtn" type="button" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 hover:bg-indigo-100/80 dark:bg-indigo-950/50 dark:hover:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-sm font-semibold transition-colors">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                    <span>Firebase 匿名真實帳號登入</span>
+                </button>
+            </div>
+
+            <div class="relative flex items-center py-1">
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+                <span class="px-3 text-xs text-slate-400">或使用電子信箱</span>
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+            </div>
+
+            <!-- Email / 密碼表單 -->
+            <form id="authForm" class="space-y-3.5">
+                <div id="displayNameField" class="hidden space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">顯示名稱</label>
+                    <input id="authDisplayName" type="text" placeholder="例如：王小明" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">電子信箱</label>
+                    <input id="authEmail" type="email" required placeholder="name@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">密碼（至少 6 個字元）</label>
+                    <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                </div>
+
+                <button id="authSubmitBtn" type="submit" class="w-full py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
+                    立即登入
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- Modal 2: 新增 / 編輯網站連結視窗                          -->
+    <!-- ========================================================= -->
+    <div id="bookmarkModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 id="bookmarkModalTitle" class="text-xl font-bold">新增網站連結</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">填寫連結資訊並選擇公開、私人或不公開權限</p>
+                </div>
+                <button data-close="bookmarkModal" type="button" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="bookmarkForm" class="space-y-4">
+                <input id="bookmarkEditId" type="hidden" />
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">網站標題 *</label>
+                    <input id="bookmarkTitle" type="text" required placeholder="例如：MDN Web Docs" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">網址 URL *</label>
+                    <input id="bookmarkUrl" type="text" required placeholder="https://developer.mozilla.org" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">瀏覽權限</label>
+                        <select id="bookmarkVisibility" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                            <option value="public">公開（Public）</option>
+                            <option value="private">私人（Private）</option>
+                            <option value="unlisted">不公開（Unlisted）</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">分類標籤（以逗號分隔）</label>
+                        <input id="bookmarkTags" type="text" placeholder="前端, 工具, 文件" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">備註說明</label>
+                    <textarea id="bookmarkNotes" rows="3" placeholder="記錄這個網站的用途或重點..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button data-close="bookmarkModal" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                        取消
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
+                        儲存連結
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- Modal 3: 刪除確認視窗                                      -->
+    <!-- ========================================================= -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+            <div class="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="text-lg font-bold">確定要刪除此連結嗎？</h3>
+                <p id="deleteTargetTitle" class="text-sm text-slate-500 dark:text-slate-400 break-all"></p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button data-close="deleteModal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    取消
+                </button>
+                <button id="confirmDeleteBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white">
+                    確認刪除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- Modal 4: 模擬購買付款結帳視窗                                -->
+    <!-- ========================================================= -->
+    <div id="checkoutModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-xl font-bold">升級會員方案</h3>
+                    <p class="text-xs text-amber-600 dark:text-amber-400 mt-0.5 font-medium">
+                        模擬付款測試環境：不會進行任何真實信用卡或第三方扣款
+                    </p>
+                </div>
+                <button data-close="checkoutModal" type="button" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 方案摘要 -->
+            <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-4 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between">
+                <div>
+                    <p id="checkoutPlanName" class="font-bold text-base">Pro 專業版</p>
+                    <p id="checkoutBillingDesc" class="text-xs text-slate-500 dark:text-slate-400">月繳方案・30 天效期</p>
+                </div>
+                <div class="text-right">
+                    <p id="checkoutAmountText" class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">NT$ 120</p>
+                </div>
+            </div>
+
+            <!-- 付款方式選擇 -->
+            <div class="space-y-2">
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">選擇付款方式</label>
+                <div class="grid grid-cols-3 gap-2 text-xs font-semibold">
+                    <button data-pay="card" type="button" class="pay-method-btn py-2.5 px-2 rounded-xl border-2 border-indigo-600 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 transition-all">
+                        信用卡
+                    </button>
+                    <button data-pay="linepay" type="button" class="pay-method-btn py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+                        LINE Pay
+                    </button>
+                    <button data-pay="jkopay" type="button" class="pay-method-btn py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+                        街口支付
+                    </button>
+                </div>
+            </div>
+
+            <!-- 信用卡模擬欄位 -->
+            <div id="cardFieldsBox" class="space-y-3">
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">模擬卡號</label>
+                    <input id="simCardNumber" type="text" value="4242 •••• •••• 4242" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">有效期限</label>
+                        <input id="simCardExpiry" type="text" value="12/28" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">安全碼 CVC</label>
+                        <input id="simCardCvc" type="text" value="888" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- 電子支付模擬提示 -->
+            <div id="ewalletHintBox" class="hidden rounded-2xl bg-indigo-500/10 border border-indigo-500/20 p-3.5 text-xs text-indigo-700 dark:text-indigo-300">
+                點擊下方按鈕後將模擬行動錢包授權完成，並立即開通所選方案權限。
+            </div>
+
+            <button id="confirmCheckoutBtn" type="button" class="w-full py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
+                確認付款並立即升級
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- Modal 5: 真實 Firebase 專案設定視窗                         -->
+    <!-- ========================================================= -->
+    <div id="firebaseConfigModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-xl font-bold">Firebase 真實專案設定</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">貼上您的 Firebase Web App 設定（JSON 或 JS 物件）以啟用真實 Authentication 與 Firestore</p>
+                </div>
+                <button data-close="firebaseConfigModal" type="button" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                <p class="font-semibold">使用前請確認 Firebase Console：</p>
+                <p>1. Authentication &gt; Sign-in method 已啟用 Email/Password、Google、GitHub、Apple 或 Anonymous。</p>
+                <p>2. Authentication &gt; Settings &gt; Authorized domains 已加入目前網站網域。</p>
+                <p>3. Firestore Database 已建立並設定允許已登入使用者讀寫 <code class="px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700">users/{uid}</code>。</p>
+            </div>
+
+            <form id="firebaseConfigForm" class="space-y-3">
+                <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Firebase Config（支援 JSON 或貼上 const firebaseConfig = { ... }）</label>
+                    <textarea id="firebaseConfigInput" rows="7" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "your-project.firebaseapp.com",
+  "projectId": "your-project",
+  "storageBucket": "your-project.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}' class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"></textarea>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2">
+                    <button id="clearFirebaseConfigBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium border border-rose-200 dark:border-rose-800/70 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+                        清除自訂設定
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button data-close="firebaseConfigModal" type="button" class="px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                            取消
+                        </button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">
+                            儲存並重新連線 Firebase
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import {
+            getAuth,
+            onAuthStateChanged,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            signInWithPopup,
+            signInWithRedirect,
+            getRedirectResult,
+            signInAnonymously,
+            GoogleAuthProvider,
+            GithubAuthProvider,
+            OAuthProvider,
+            signOut,
+            updateProfile
+        } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            addDoc,
+            collection,
+            onSnapshot
+        } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // 方案設定常數
+        const PLANS = {
+            free: {
+                key: 'free',
+                name: '免費版',
+                quota: 10,
+                quotaText: '最多 10 筆連結',
+                monthlyPrice: 0,
+                yearlyPrice: 0,
+                badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+                features: [
+                    '最多儲存 10 筆網站連結',
+                    '支援公開 / 私人 / 不公開三段權限',
+                    '支援關鍵字搜尋與權限篩選',
+                    '雲端即時同步'
+                ]
+            },
+            pro: {
+                key: 'pro',
+                name: 'Pro 專業版',
+                quota: Infinity,
+                quotaText: '無限連結數量',
+                monthlyPrice: 120,
+                yearlyPrice: 1152, // NT$ 120 * 12 * 0.8 = 1152
+                badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
+                features: [
+                    '無限儲存網站連結數量',
+                    '完整公開 / 私人 / 不公開權限控管',
+                    '多標籤分類與進階即時搜尋',
+                    '優先雲端同步與專屬會員徽章'
+                ]
+            },
+            team: {
+                key: 'team',
+                name: '團隊旗艦版',
+                quota: Infinity,
+                quotaText: '無限連結 + 團隊標籤',
+                monthlyPrice: 350,
+                yearlyPrice: 3360, // NT$ 350 * 12 * 0.8 = 3360
+                badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                features: [
+                    '無限連結數量與大容量備註',
+                    '支援團隊專案標籤與高頻整理',
+                    '完整歷史訂單與方案管理',
+                    '搶先體驗最新書籤整理功能'
+                ]
+            }
+        };
+
+        // 權限徽章樣式對照
+        const VISIBILITY_META = {
+            public: {
+                label: '公開',
+                badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
+            },
+            private: {
+                label: '私人',
+                badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25'
+            },
+            unlisted: {
+                label: '不公開',
+                badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25'
+            }
+        };
+
+        // 全域狀態（嚴格走真實 Firebase Authentication 與 Firestore）
+        let app = null;
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let isFirebaseReady = false;
+
+        let userProfile = {
+            email: '',
+            displayName: '會員帳號',
+            plan: 'free',
+            billingCycle: 'monthly',
+            expiresAt: null
+        };
+
+        let bookmarks = [];
+        let orders = [];
+        let activeFilter = 'all';
+        let searchQuery = '';
+        let currentView = 'landing';
+        let authMode = 'login';
+        let billingCycle = 'monthly';
+        let checkoutPlan = 'pro';
+        let checkoutBilling = 'monthly';
+        let paymentMethod = 'card';
+        let deleteTargetId = null;
+
+        let unsubscribeProfile = null;
+        let unsubscribeBookmarks = null;
+        let unsubscribeOrders = null;
+
+        document.getElementById('footerYear').textContent = new Date().getFullYear();
+
+        // 圖示刷新輔助
+        function refreshIcons() {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+
+        // Toast 通知輔助
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const isError = type === 'error';
+            toast.className = `toast-animate pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-lg text-xs sm:text-sm font-medium ${
+                isError
+                    ? 'bg-rose-600 text-white border-rose-500'
+                    : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-800 dark:border-slate-200'
+            }`;
+            toast.innerHTML = `
+                <i data-lucide="${isError ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1">${escapeHtml(message)}</span>
+            `;
+            container.appendChild(toast);
+            refreshIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3000);
+        }
+
+        // HTML 跳脫防 XSS
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // 網址正規化
+        function normalizeUrl(raw = '') {
+            const trimmed = raw.trim();
+            if (!trimmed) return '';
+            if (/^https?:\/\//i.test(trimmed)) return trimmed;
+            return `https://${trimmed}`;
+        }
+
+        // 主題切換初始化
+        function initTheme() {
+            const savedTheme = localStorage.getItem('bookmark_theme') || 'dark';
+            applyTheme(savedTheme);
+        }
+
+        function applyTheme(theme) {
+            const root = document.documentElement;
+            const sunIcon = document.getElementById('themeIconSun');
+            const moonIcon = document.getElementById('themeIconMoon');
+            if (theme === 'dark') {
+                root.classList.add('dark');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            } else {
+                root.classList.remove('dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            }
+            localStorage.setItem('bookmark_theme', theme);
+        }
+
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            applyTheme(isDark ? 'light' : 'dark');
+        });
+
+        // Modal 開關輔助
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            refreshIcons();
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        document.querySelectorAll('[data-close]').forEach(btn => {
+            btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+        });
+
+        ['authModal', 'bookmarkModal', 'deleteModal', 'checkoutModal', 'firebaseConfigModal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', (e) => {
+                if (e.target.id === id) closeModal(id);
+            });
+        });
+
+        // 視圖切換（需要登入的頁面若未登入會開啟登入視窗）
+        function switchView(viewName, requireAuth = false) {
+            if (requireAuth && !currentUser) {
+                openAuthModal('login', () => switchView(viewName, false));
+                return;
+            }
+            if (viewName === 'dashboard' && !currentUser) {
+                openAuthModal('login', () => switchView('dashboard', false));
+                return;
+            }
+
+            currentView = viewName;
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            const targetSec = document.getElementById(`view-${viewName}`);
+            if (targetSec) targetSec.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-link').forEach(btn => {
+                const isActive = btn.getAttribute('data-nav') === viewName;
+                btn.classList.toggle('bg-indigo-500/10', isActive);
+                btn.classList.toggle('text-indigo-600', isActive);
+                btn.classList.toggle('dark:text-indigo-300', isActive);
+            });
+
+            if (viewName === 'pricing') {
+                renderPricingCards('pricingCardsGrid');
+            } else if (viewName === 'dashboard') {
+                renderBookmarks();
+            } else if (viewName === 'account') {
+                renderOrders();
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            refreshIcons();
+        }
+
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.getAttribute('data-nav');
+                switchView(target, target === 'dashboard');
+            });
+        });
+
+        document.getElementById('brandHomeBtn').addEventListener('click', () => switchView('landing', false));
+        document.getElementById('heroStartBtn').addEventListener('click', () => {
+            if (currentUser) {
+                switchView('dashboard');
+            } else {
+                openAuthModal('register');
+            }
+        });
+        document.getElementById('heroLoginDirectBtn').addEventListener('click', () => {
+            if (currentUser) {
+                switchView('dashboard');
+            } else {
+                openAuthModal('login');
+            }
+        });
+        document.getElementById('dashboardUpgradeBtn').addEventListener('click', () => switchView('pricing', false));
+        document.getElementById('accountGoPricingBtn').addEventListener('click', () => switchView('pricing', false));
+        document.getElementById('headerAccountBtn').addEventListener('click', () => switchView('account', true));
+
+        // 讀取真實 Firebase 設定（支援全域變數 __firebase_config / window.__FIREBASE_CONFIG__ 或已儲存的設定）
+        const FIREBASE_CONFIG_STORAGE_KEY = 'real_firebase_project_config_v1';
+
+        function getResolvedFirebaseConfig() {
+            if (window.__FIREBASE_CONFIG__ && typeof window.__FIREBASE_CONFIG__ === 'object' && window.__FIREBASE_CONFIG__.apiKey) {
+                return window.__FIREBASE_CONFIG__;
+            }
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try {
+                    const parsedEnv = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                    if (parsedEnv && parsedEnv.apiKey) return parsedEnv;
+                } catch (e) {
+                    console.warn('解析環境 __firebase_config 失敗:', e);
+                }
+            }
+            try {
+                const saved = localStorage.getItem(FIREBASE_CONFIG_STORAGE_KEY);
+                if (saved) {
+                    const parsedSaved = JSON.parse(saved);
+                    if (parsedSaved && parsedSaved.apiKey) return parsedSaved;
+                }
+            } catch (e) {
+                console.warn('讀取儲存的 Firebase 設定失敗:', e);
+            }
+            return null;
+        }
+
+        function parsePastedFirebaseConfig(rawText) {
+            const text = (rawText || '').trim();
+            if (!text) throw new Error('請貼上 Firebase 設定內容');
+            try {
+                return JSON.parse(text);
+            } catch (_) {
+                const braceStart = text.indexOf('{');
+                const braceEnd = text.lastIndexOf('}');
+                if (braceStart === -1 || braceEnd === -1 || braceEnd <= braceStart) {
+                    throw new Error('找不到有效的 Firebase 設定物件 { ... }');
+                }
+                const objLiteral = text.slice(braceStart, braceEnd + 1);
+                const jsonCandidate = objLiteral
+                    .replace(/\/\/[^\n]*/g, '')
+                    .replace(/,\s*([}\]])/g, '$1')
+                    .replace(/([a-zA-Z0-9_]+)\s*:/g, '"$1":')
+                    .replace(/'/g, '"');
+                return JSON.parse(jsonCandidate);
+            }
+        }
+
+        function openFirebaseConfigModal() {
+            const currentCfg = getResolvedFirebaseConfig();
+            document.getElementById('firebaseConfigInput').value = currentCfg
+                ? JSON.stringify(currentCfg, null, 2)
+                : '';
+            openModal('firebaseConfigModal');
+        }
+
+        document.getElementById('openFirebaseConfigBtn').addEventListener('click', openFirebaseConfigModal);
+        document.getElementById('authOpenConfigBtn').addEventListener('click', () => {
+            closeModal('authModal');
+            openFirebaseConfigModal();
+        });
+
+        document.getElementById('firebaseConfigForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const parsed = parsePastedFirebaseConfig(document.getElementById('firebaseConfigInput').value);
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    showToast('Firebase 設定必須包含 apiKey 與 projectId', 'error');
+                    return;
+                }
+                localStorage.setItem(FIREBASE_CONFIG_STORAGE_KEY, JSON.stringify(parsed));
+                closeModal('firebaseConfigModal');
+                showToast('已儲存 Firebase 設定，正在重新連線...');
+                await initFirebase(true);
+                openAuthModal('login');
+            } catch (err) {
+                showToast('設定格式錯誤：' + (err.message || '請檢查 JSON 語法'), 'error');
+            }
+        });
+
+        document.getElementById('clearFirebaseConfigBtn').addEventListener('click', async () => {
+            localStorage.removeItem(FIREBASE_CONFIG_STORAGE_KEY);
+            document.getElementById('firebaseConfigInput').value = '';
+            detachUserListeners();
+            if (auth && currentUser) {
+                try { await signOut(auth); } catch (_) {}
+            }
+            app = null;
+            auth = null;
+            db = null;
+            isFirebaseReady = false;
+            applyLoggedOutUI();
+            showToast('已清除自訂 Firebase 設定');
+            await initFirebase(true);
+        });
+
+        // 確保 Firestore 建立真實會員文件
+        async function ensureUserDocument(user, customName = null) {
+            if (!db || !user) return;
+            const userRef = doc(db, 'users', user.uid);
+            const snap = await getDoc(userRef);
+            if (!snap.exists()) {
+                await setDoc(userRef, {
+                    uid: user.uid,
+                    email: user.email || '',
+                    displayName: customName || user.displayName || (user.email ? user.email.split('@')[0] : `會員 (${user.uid.slice(0, 6)})`),
+                    plan: 'free',
+                    planUpdatedAt: Date.now(),
+                    createdAt: Date.now()
+                });
+            }
+        }
+
+        // 更新會員介面顯示
+        function updateAccountUI() {
+            const plan = PLANS[userProfile.plan] || PLANS.free;
+            const name = userProfile.displayName || currentUser?.displayName || (currentUser?.email ? currentUser.email.split('@')[0] : '會員帳號');
+            const email = userProfile.email || currentUser?.email || (currentUser ? `UID: ${currentUser.uid}` : '-');
+            const initial = name.trim().charAt(0).toUpperCase() || 'U';
+
+            document.getElementById('headerUserName').textContent = name;
+            document.getElementById('headerAvatarLetter').textContent = initial;
+            document.getElementById('accountDisplayName').textContent = name;
+            document.getElementById('accountEmail').textContent = email;
+            document.getElementById('accountAvatarLetter').textContent = initial;
+
+            document.getElementById('navPlanBadge').textContent = plan.name;
+            document.getElementById('dashboardPlanBadge').textContent = plan.name;
+            document.getElementById('dashboardPlanBadge').className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${plan.badgeClass}`;
+            document.getElementById('accountPlanBadge').textContent = plan.name;
+            document.getElementById('accountPlanBadge').className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${plan.badgeClass}`;
+
+            document.getElementById('accountStorageMode').textContent = isFirebaseReady ? 'Firebase 真實雲端' : '尚未連線 Firebase';
+
+            const count = bookmarks.length;
+            const quotaLabel = Number.isFinite(plan.quota) ? `${count} / ${plan.quota} 筆` : `${count} 筆（無上限）`;
+            document.getElementById('quotaBadge').textContent = `已使用 ${quotaLabel}`;
+            document.getElementById('accountQuotaText').textContent = quotaLabel;
+
+            if (userProfile.plan === 'free' || !userProfile.expiresAt) {
+                document.getElementById('accountExpiresText').textContent = '永久免費';
+            } else {
+                const d = new Date(userProfile.expiresAt);
+                document.getElementById('accountExpiresText').textContent = d.toLocaleDateString('zh-TW');
+            }
+
+            renderPricingCards('pricingCardsGrid');
+            renderPricingCards('landingPricingGrid');
+        }
+
+        function applyLoggedInUI() {
+            document.getElementById('guestAuthActions').classList.add('hidden');
+            document.getElementById('userAuthActions').classList.remove('hidden');
+            document.getElementById('userAuthActions').classList.add('flex');
+            document.getElementById('loadingState').classList.add('hidden');
+
+            userProfile = {
+                email: currentUser?.email || userProfile.email || '',
+                displayName: currentUser?.displayName || userProfile.displayName || (currentUser?.email ? currentUser.email.split('@')[0] : '會員帳號'),
+                plan: userProfile.plan || 'free',
+                billingCycle: userProfile.billingCycle || 'monthly',
+                expiresAt: userProfile.expiresAt || null
+            };
+
+            updateAccountUI();
+            renderBookmarks();
+            renderOrders();
+            refreshIcons();
+        }
+
+        function applyLoggedOutUI() {
+            currentUser = null;
+            bookmarks = [];
+            orders = [];
+            userProfile = {
+                email: '',
+                displayName: '會員帳號',
+                plan: 'free',
+                billingCycle: 'monthly',
+                expiresAt: null
+            };
+            document.getElementById('userAuthActions').classList.add('hidden');
+            document.getElementById('userAuthActions').classList.remove('flex');
+            document.getElementById('guestAuthActions').classList.remove('hidden');
+            updateAccountUI();
+            if (currentView === 'dashboard' || currentView === 'account') {
+                switchView('landing', false);
+            }
+            refreshIcons();
+        }
+
+        // 監聽真實 Firestore 使用者資料
+        function attachUserListeners(uid) {
+            detachUserListeners();
+            if (!db || !uid) return;
+            document.getElementById('loadingState').classList.remove('hidden');
+
+            // 1. 會員資料
+            unsubscribeProfile = onSnapshot(doc(db, 'users', uid), snap => {
+                document.getElementById('loadingState').classList.add('hidden');
+                if (snap.exists()) {
+                    userProfile = { ...userProfile, ...snap.data() };
+                    updateAccountUI();
+                }
+            }, err => {
+                document.getElementById('loadingState').classList.add('hidden');
+                console.error('讀取會員資料失敗:', err);
+                showToast('無法讀取 Firestore 會員資料，請檢查資料庫安全規則', 'error');
+            });
+
+            // 2. 書籤列表（嚴格無預設範本，空集合即為 []）
+            unsubscribeBookmarks = onSnapshot(collection(db, 'users', uid, 'bookmarks'), snap => {
+                document.getElementById('loadingState').classList.add('hidden');
+                const arr = [];
+                snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+                arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                bookmarks = arr;
+                updateAccountUI();
+                renderBookmarks();
+            }, err => {
+                document.getElementById('loadingState').classList.add('hidden');
+                console.error('讀取書籤列表失敗:', err);
+                showToast('無法讀取 Firestore 書籤資料，請檢查資料庫安全規則', 'error');
+            });
+
+            // 3. 訂單紀錄
+            unsubscribeOrders = onSnapshot(collection(db, 'users', uid, 'orders'), snap => {
+                const arr = [];
+                snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+                arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                orders = arr;
+                renderOrders();
+            }, err => {
+                console.error('讀取訂單紀錄失敗:', err);
+            });
+        }
+
+        function detachUserListeners() {
+            if (typeof unsubscribeProfile === 'function') unsubscribeProfile();
+            if (typeof unsubscribeBookmarks === 'function') unsubscribeBookmarks();
+            if (typeof unsubscribeOrders === 'function') unsubscribeOrders();
+            unsubscribeProfile = null;
+            unsubscribeBookmarks = null;
+            unsubscribeOrders = null;
+        }
+
+        // 登入 / 註冊視窗控制
+        function openAuthModal(mode = 'login') {
+            authMode = mode;
+            hideAuthError();
+            const isRegister = mode === 'register';
+
+            document.getElementById('authModalTitle').textContent = isRegister ? '建立免費帳號' : '登入您的帳號';
+            document.getElementById('authModalSubtitle').textContent = isRegister
+                ? '註冊後立即擁有專屬雲端書籤庫（預設空白開局）'
+                : '登入後即可同步並管理您的雲端書籤庫';
+            document.getElementById('authSubmitBtn').textContent = isRegister ? '完成註冊並進入' : '立即登入';
+            document.getElementById('displayNameField').classList.toggle('hidden', !isRegister);
+
+            const loginTab = document.getElementById('switchToLoginTab');
+            const regTab = document.getElementById('switchToRegisterTab');
+            if (isRegister) {
+                regTab.className = 'py-2 rounded-xl bg-white dark:bg-slate-900 shadow-sm transition-all';
+                loginTab.className = 'py-2 rounded-xl text-slate-500 dark:text-slate-400 transition-all';
+            } else {
+                loginTab.className = 'py-2 rounded-xl bg-white dark:bg-slate-900 shadow-sm transition-all';
+                regTab.className = 'py-2 rounded-xl text-slate-500 dark:text-slate-400 transition-all';
+            }
+
+            openModal('authModal');
+        }
+
+        function showAuthError(msg) {
+            document.getElementById('authErrorText').textContent = msg;
+            document.getElementById('authErrorBox').classList.remove('hidden');
+            refreshIcons();
+        }
+
+        function hideAuthError() {
+            document.getElementById('authErrorBox').classList.add('hidden');
+            document.getElementById('authErrorText').textContent = '';
+        }
+
+        function translateAuthError(code, providerName = '第三方') {
+            switch (code) {
+                case 'auth/invalid-email':
+                    return '電子信箱格式不正確，請重新輸入。';
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential':
+                    return '帳號或密碼錯誤，請檢查後再試。';
+                case 'auth/email-already-in-use':
+                    return '此電子信箱已經註冊過，請直接切換至「登入」。';
+                case 'auth/weak-password':
+                    return '密碼強度不足，請至少輸入 6 個字元。';
+                case 'auth/popup-closed-by-user':
+                    return `您已關閉 ${providerName} 登入視窗，未完成登入。`;
+                case 'auth/popup-blocked':
+                    return `瀏覽器封鎖了 ${providerName} 登入彈窗，正在嘗試改用導向登入，或請允許瀏覽器彈窗。`;
+                case 'auth/unauthorized-domain':
+                    return '目前網域尚未加入 Firebase Console 的 Authorized domains，請前往 Firebase 後台新增此網域後再試。';
+                case 'auth/operation-not-allowed':
+                    return `Firebase Console 尚未啟用 ${providerName} 登入方式，請至 Sign-in method 啟用。`;
+                case 'auth/network-request-failed':
+                    return '網路連線異常，請檢查網路狀態後再試。';
+                default:
+                    return `${providerName} 真實登入失敗（${code || '未知錯誤'}）。請確認已設定真實 Firebase 專案並啟用對應登入方式。`;
+            }
+        }
+
+        function ensureRealAuthReady(providerName = '登入') {
+            if (!isFirebaseReady || !auth) {
+                showAuthError(`尚未設定真實 Firebase 專案，無法執行 ${providerName}。請點擊下方按鈕填入您的 Firebase Web 設定（apiKey、authDomain、projectId 等）。`);
+                return false;
+            }
+            return true;
+        }
+
+        document.getElementById('openLoginBtn').addEventListener('click', () => openAuthModal('login'));
+        document.getElementById('openRegisterBtn').addEventListener('click', () => openAuthModal('register'));
+        document.getElementById('switchToLoginTab').addEventListener('click', () => openAuthModal('login'));
+        document.getElementById('switchToRegisterTab').addEventListener('click', () => openAuthModal('register'));
+
+        document.getElementById('authForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAuthError();
+
+            if (!ensureRealAuthReady('Email 帳號登入/註冊')) return;
+
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value;
+            const displayName = document.getElementById('authDisplayName').value.trim();
+            const submitBtn = document.getElementById('authSubmitBtn');
+            submitBtn.disabled = true;
+
+            try {
+                if (authMode === 'register') {
+                    const cred = await createUserWithEmailAndPassword(auth, email, password);
+                    if (displayName) await updateProfile(cred.user, { displayName });
+                    await ensureUserDocument(cred.user, displayName);
+                    showToast('帳號註冊成功！已登入您的雲端書籤庫');
+                } else {
+                    const cred = await signInWithEmailAndPassword(auth, email, password);
+                    await ensureUserDocument(cred.user);
+                    showToast('真實帳號登入成功！');
+                }
+                closeModal('authModal');
+                switchView('dashboard');
+            } catch (err) {
+                showAuthError(translateAuthError(err.code, 'Email 帳號'));
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+
+        // Google / GitHub / Apple / Firebase 匿名真實一鍵登入
+        async function handleOAuthProviderLogin(provider, providerLabel) {
+            hideAuthError();
+            if (!ensureRealAuthReady(`${providerLabel} 一鍵登入`)) return;
+
+            try {
+                const cred = await signInWithPopup(auth, provider);
+                await ensureUserDocument(cred.user);
+                closeModal('authModal');
+                switchView('dashboard');
+                showToast(`已透過 ${providerLabel} 完成真實登入`);
+            } catch (err) {
+                if (err.code === 'auth/popup-blocked') {
+                    try {
+                        await signInWithRedirect(auth, provider);
+                        return;
+                    } catch (redirectErr) {
+                        showAuthError(translateAuthError(redirectErr.code, providerLabel));
+                        return;
+                    }
+                }
+                showAuthError(translateAuthError(err.code, providerLabel));
+            }
+        }
+
+        async function handleAnonymousRealLogin() {
+            hideAuthError();
+            if (!ensureRealAuthReady('Firebase 匿名真實登入')) return;
+
+            try {
+                const cred = await signInAnonymously(auth);
+                await ensureUserDocument(cred.user, `匿名會員 (${cred.user.uid.slice(0, 6)})`);
+                closeModal('authModal');
+                switchView('dashboard');
+                showToast('已完成 Firebase 真實匿名登入');
+            } catch (err) {
+                showAuthError(translateAuthError(err.code, 'Firebase 匿名登入'));
+            }
+        }
+
+        document.getElementById('googleLoginBtn').addEventListener('click', () => {
+            const provider = new GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            handleOAuthProviderLogin(provider, 'Google');
+        });
+
+        document.getElementById('githubLoginBtn').addEventListener('click', () => {
+            const provider = new GithubAuthProvider();
+            handleOAuthProviderLogin(provider, 'GitHub');
+        });
+
+        document.getElementById('appleLoginBtn').addEventListener('click', () => {
+            const provider = new OAuthProvider('apple.com');
+            handleOAuthProviderLogin(provider, 'Apple');
+        });
+
+        document.getElementById('anonymousRealLoginBtn').addEventListener('click', handleAnonymousRealLogin);
+
+        async function performLogout() {
+            detachUserListeners();
+            if (auth) {
+                try {
+                    await signOut(auth);
+                } catch (err) {
+                    console.error('登出失敗:', err);
+                }
+            }
+            applyLoggedOutUI();
+            showToast('您已安全登出真實帳號');
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', performLogout);
+        document.getElementById('accountLogoutBtn').addEventListener('click', performLogout);
+
+        // 方案定價與模擬付款結帳
+        document.getElementById('billingMonthlyBtn').addEventListener('click', () => {
+            billingCycle = 'monthly';
+            document.getElementById('billingMonthlyBtn').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-colors';
+            document.getElementById('billingYearlyBtn').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5';
+            renderPricingCards('pricingCardsGrid');
+        });
+
+        document.getElementById('billingYearlyBtn').addEventListener('click', () => {
+            billingCycle = 'yearly';
+            document.getElementById('billingYearlyBtn').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-colors flex items-center gap-1.5';
+            document.getElementById('billingMonthlyBtn').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+            renderPricingCards('pricingCardsGrid');
+        });
+
+        function renderPricingCards(targetGridId) {
+            const grid = document.getElementById(targetGridId);
+            if (!grid) return;
+
+            const currentPlanKey = currentUser ? (userProfile.plan || 'free') : null;
+            const cycle = targetGridId === 'landingPricingGrid' ? 'monthly' : billingCycle;
+
+            grid.innerHTML = Object.values(PLANS).map(plan => {
+                const price = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+                const unitLabel = cycle === 'yearly' ? '/ 年' : '/ 月';
+                const isCurrent = currentPlanKey === plan.key;
+                const isHighlight = plan.key === 'pro';
+
+                let ctaHtml = '';
+                if (!currentUser) {
+                    ctaHtml = `<button data-select-plan="${plan.key}" data-cycle="${cycle}" type="button" class="plan-action-btn w-full py-3 rounded-xl text-sm font-semibold ${
+                        isHighlight
+                            ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20'
+                            : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    } transition-colors">${plan.key === 'free' ? '免費開始使用' : `選擇 ${plan.name}`}</button>`;
+                } else if (isCurrent) {
+                    ctaHtml = `<button type="button" disabled class="w-full py-3 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default">目前方案</button>`;
+                } else if (plan.key === 'free') {
+                    ctaHtml = `<button type="button" disabled class="w-full py-3 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-default">已享有更高方案</button>`;
+                } else {
+                    ctaHtml = `<button data-select-plan="${plan.key}" data-cycle="${cycle}" type="button" class="plan-action-btn w-full py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">立即升級 ${plan.name}</button>`;
+                }
+
+                return `
+                    <div class="rounded-3xl border ${
+                        isHighlight
+                            ? 'border-indigo-500/60 ring-2 ring-indigo-500/20 bg-white dark:bg-slate-900'
+                            : 'border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900'
+                    } p-6 sm:p-7 flex flex-col justify-between space-y-6 shadow-sm">
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-xl font-bold">${escapeHtml(plan.name)}</h3>
+                                ${isHighlight ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">最受歡迎</span>' : ''}
+                            </div>
+
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-3xl sm:text-4xl font-extrabold">NT$ ${price.toLocaleString()}</span>
+                                <span class="text-xs text-slate-500 dark:text-slate-400">${price === 0 ? '永久免費' : unitLabel}</span>
+                            </div>
+
+                            <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(plan.quotaText)}</p>
+
+                            <ul class="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-600 dark:text-slate-300">
+                                ${plan.features.map(f => `
+                                    <li class="flex items-start gap-2">
+                                        <i data-lucide="check" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i>
+                                        <span>${escapeHtml(f)}</span>
+                                    </li>
+                                `).join('')}
+                            </ul>
+                        </div>
+
+                        <div class="pt-2">
+                            ${ctaHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            grid.querySelectorAll('.plan-action-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selectedKey = btn.getAttribute('data-select-plan');
+                    const selectedCycle = btn.getAttribute('data-cycle') || 'monthly';
+                    if (!currentUser) {
+                        openAuthModal('register');
+                        return;
+                    }
+                    if (selectedKey === 'free') {
+                        switchView('dashboard');
+                        return;
+                    }
+                    openCheckoutModal(selectedKey, selectedCycle);
+                });
+            });
+
+            refreshIcons();
+        }
+
+        function openCheckoutModal(planKey, cycle) {
+            const plan = PLANS[planKey];
+            if (!plan || planKey === 'free') return;
+            checkoutPlan = planKey;
+            checkoutBilling = cycle;
+            paymentMethod = 'card';
+
+            const amount = cycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+            document.getElementById('checkoutPlanName').textContent = plan.name;
+            document.getElementById('checkoutBillingDesc').textContent = cycle === 'yearly'
+                ? '年繳方案（享 8 折）・365 天效期'
+                : '月繳方案・30 天效期';
+            document.getElementById('checkoutAmountText').textContent = `NT$ ${amount.toLocaleString()}`;
+
+            updatePaymentMethodUI();
+            openModal('checkoutModal');
+        }
+
+        function updatePaymentMethodUI() {
+            document.querySelectorAll('.pay-method-btn').forEach(btn => {
+                const isSelected = btn.getAttribute('data-pay') === paymentMethod;
+                btn.className = isSelected
+                    ? 'pay-method-btn py-2.5 px-2 rounded-xl border-2 border-indigo-600 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 transition-all text-xs font-semibold'
+                    : 'pay-method-btn py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all text-xs font-semibold';
+            });
+            document.getElementById('cardFieldsBox').classList.toggle('hidden', paymentMethod !== 'card');
+            document.getElementById('ewalletHintBox').classList.toggle('hidden', paymentMethod === 'card');
+        }
+
+        document.querySelectorAll('.pay-method-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                paymentMethod = btn.getAttribute('data-pay');
+                updatePaymentMethodUI();
+            });
+        });
+
+        document.getElementById('confirmCheckoutBtn').addEventListener('click', async () => {
+            if (!currentUser || !db) {
+                showToast('請先登入真實 Firebase 帳號再進行升級', 'error');
+                return;
+            }
+            const plan = PLANS[checkoutPlan];
+            const amount = checkoutBilling === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+            const days = checkoutBilling === 'yearly' ? 365 : 30;
+            const expiresAt = Date.now() + days * 24 * 60 * 60 * 1000;
+            const methodLabelMap = { card: '信用卡', linepay: 'LINE Pay', jkopay: '街口支付' };
+            const methodLabel = methodLabelMap[paymentMethod] || '信用卡';
+
+            const btn = document.getElementById('confirmCheckoutBtn');
+            btn.disabled = true;
+            btn.textContent = '處理付款中...';
+
+            setTimeout(async () => {
+                try {
+                    await updateDoc(doc(db, 'users', currentUser.uid), {
+                        plan: checkoutPlan,
+                        billingCycle: checkoutBilling,
+                        expiresAt,
+                        planUpdatedAt: Date.now()
+                    });
+                    await addDoc(collection(db, 'users', currentUser.uid, 'orders'), {
+                        plan: checkoutPlan,
+                        billingCycle: checkoutBilling,
+                        amount,
+                        paymentMethod: methodLabel,
+                        status: 'paid',
+                        createdAt: Date.now()
+                    });
+                    showToast(`付款成功！已升級為 ${plan.name}`);
+                    closeModal('checkoutModal');
+                } catch (err) {
+                    console.error('付款寫入 Firestore 失敗:', err);
+                    showToast('寫入會員方案失敗，請檢查 Firestore 權限規則', 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = '確認付款並立即升級';
+                }
+            }, 600);
+        });
+
+        // 渲染訂單紀錄
+        function renderOrders() {
+            const emptyEl = document.getElementById('ordersEmptyState');
+            const tableWrap = document.getElementById('ordersTableWrapper');
+            const tbody = document.getElementById('ordersTableBody');
+
+            if (!orders.length) {
+                emptyEl.classList.remove('hidden');
+                tableWrap.classList.add('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            tableWrap.classList.remove('hidden');
+            tbody.innerHTML = orders.map(ord => {
+                const planName = PLANS[ord.plan]?.name || ord.plan;
+                const cycleText = ord.billingCycle === 'yearly' ? '年繳' : '月繳';
+                const dateText = ord.createdAt ? new Date(ord.createdAt).toLocaleString('zh-TW') : '-';
+                return `
+                    <tr>
+                        <td class="py-3 pr-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHtml(dateText)}</td>
+                        <td class="py-3 px-4 font-semibold whitespace-nowrap">${escapeHtml(planName)}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${escapeHtml(cycleText)}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${escapeHtml(ord.paymentMethod || '信用卡')}</td>
+                        <td class="py-3 px-4 font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">NT$ ${Number(ord.amount || 0).toLocaleString()}</td>
+                        <td class="py-3 pl-4 whitespace-nowrap">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">已付款</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 書籤 CRUD、權限切換、搜尋與篩選
+        function canAddMoreBookmarks() {
+            const plan = PLANS[userProfile.plan] || PLANS.free;
+            if (!Number.isFinite(plan.quota)) return true;
+            return bookmarks.length < plan.quota;
+        }
+
+        function openBookmarkModal(bookmark = null) {
+            if (!currentUser) {
+                openAuthModal('login');
+                return;
+            }
+            if (!bookmark && !canAddMoreBookmarks()) {
+                showToast('已達免費版 10 筆上限，請升級方案以儲存更多連結', 'error');
+                switchView('pricing', false);
+                return;
+            }
+
+            document.getElementById('bookmarkModalTitle').textContent = bookmark ? '編輯網站連結' : '新增網站連結';
+            document.getElementById('bookmarkEditId').value = bookmark ? bookmark.id : '';
+            document.getElementById('bookmarkTitle').value = bookmark ? bookmark.title : '';
+            document.getElementById('bookmarkUrl').value = bookmark ? bookmark.url : '';
+            document.getElementById('bookmarkVisibility').value = bookmark ? (bookmark.visibility || 'public') : 'public';
+            document.getElementById('bookmarkTags').value = bookmark && Array.isArray(bookmark.tags) ? bookmark.tags.join(', ') : '';
+            document.getElementById('bookmarkNotes').value = bookmark ? (bookmark.notes || '') : '';
+
+            openModal('bookmarkModal');
+        }
+
+        document.getElementById('openAddBookmarkBtn').addEventListener('click', () => openBookmarkModal(null));
+        document.getElementById('emptyAddBtn').addEventListener('click', () => openBookmarkModal(null));
+
+        document.getElementById('bookmarkForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !db) {
+                openAuthModal('login');
+                return;
+            }
+
+            const editId = document.getElementById('bookmarkEditId').value.trim();
+            const title = document.getElementById('bookmarkTitle').value.trim();
+            const url = normalizeUrl(document.getElementById('bookmarkUrl').value);
+            const visibility = document.getElementById('bookmarkVisibility').value;
+            const tags = document.getElementById('bookmarkTags').value
+                .split(',')
+                .map(t => t.trim())
+                .filter(Boolean);
+            const notes = document.getElementById('bookmarkNotes').value.trim();
+
+            if (!title || !url) {
+                showToast('請填寫網站標題與網址', 'error');
+                return;
+            }
+
+            if (!editId && !canAddMoreBookmarks()) {
+                closeModal('bookmarkModal');
+                showToast('已達免費版 10 筆上限，請升級方案', 'error');
+                switchView('pricing', false);
+                return;
+            }
+
+            const payload = {
+                title,
+                url,
+                visibility,
+                tags,
+                notes,
+                updatedAt: Date.now()
+            };
+
+            try {
+                if (editId) {
+                    await updateDoc(doc(db, 'users', currentUser.uid, 'bookmarks', editId), payload);
+                    showToast('已更新網站連結');
+                } else {
+                    payload.createdAt = Date.now();
+                    await addDoc(collection(db, 'users', currentUser.uid, 'bookmarks'), payload);
+                    showToast('已新增網站連結');
+                }
+                closeModal('bookmarkModal');
+            } catch (err) {
+                console.error('儲存書籤失敗:', err);
+                showToast('儲存失敗，請檢查 Firestore 權限規則', 'error');
+            }
+        });
+
+        // 篩選頁籤切換
+        document.querySelectorAll('.filter-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                activeFilter = tab.getAttribute('data-filter');
+                document.querySelectorAll('.filter-tab').forEach(t => {
+                    const isAct = t.getAttribute('data-filter') === activeFilter;
+                    t.className = isAct
+                        ? 'filter-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-colors'
+                        : 'filter-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+                });
+                renderBookmarks();
+            });
+        });
+
+        // 搜尋輸入
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        searchInput.addEventListener('input', () => {
+            searchQuery = searchInput.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle('hidden', !searchQuery);
+            renderBookmarks();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            renderBookmarks();
+        });
+
+        // 渲染書籤列表與統計數字
+        function renderBookmarks() {
+            const countAll = bookmarks.length;
+            const countPublic = bookmarks.filter(b => b.visibility === 'public').length;
+            const countPrivate = bookmarks.filter(b => b.visibility === 'private').length;
+            const countUnlisted = bookmarks.filter(b => b.visibility === 'unlisted').length;
+
+            document.getElementById('count-all').textContent = countAll;
+            document.getElementById('count-public').textContent = countPublic;
+            document.getElementById('count-private').textContent = countPrivate;
+            document.getElementById('count-unlisted').textContent = countUnlisted;
+
+            const filtered = bookmarks.filter(b => {
+                const matchFilter = activeFilter === 'all' || b.visibility === activeFilter;
+                if (!matchFilter) return false;
+                if (!searchQuery) return true;
+                const haystack = [
+                    b.title || '',
+                    b.url || '',
+                    b.notes || '',
+                    Array.isArray(b.tags) ? b.tags.join(' ') : ''
+                ].join(' ').toLowerCase();
+                return haystack.includes(searchQuery);
+            });
+
+            const grid = document.getElementById('bookmarksGrid');
+            const emptyState = document.getElementById('emptyState');
+
+            if (!filtered.length) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+
+                if (countAll === 0) {
+                    document.getElementById('emptyStateTitle').textContent = '目前還沒有任何網站連結';
+                    document.getElementById('emptyStateDesc').textContent = '您的書籤庫目前是乾淨的空白狀態，點擊下方按鈕新增第一筆網站連結，並自由設定公開、私人或不公開權限。';
+                    document.getElementById('emptyAddBtn').classList.remove('hidden');
+                } else {
+                    document.getElementById('emptyStateTitle').textContent = '找不到符合條件的連結';
+                    document.getElementById('emptyStateDesc').textContent = '請嘗試清除搜尋關鍵字或切換其他權限篩選頁籤。';
+                    document.getElementById('emptyAddBtn').classList.add('hidden');
+                }
+                refreshIcons();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(item => {
+                const vis = VISIBILITY_META[item.visibility] || VISIBILITY_META.public;
+                const tagsHtml = Array.isArray(item.tags) && item.tags.length
+                    ? `<div class="flex flex-wrap gap-1.5 pt-1">${item.tags.map(t => `<span class="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">#${escapeHtml(t)}</span>`).join('')}</div>`
+                    : '';
+
+                return `
+                    <article class="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4 shadow-sm hover:border-indigo-500/40 transition-all">
+                        <div class="space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${vis.badgeClass}">
+                                    ${escapeHtml(vis.label)}
+                                </span>
+
+                                <!-- 卡片內快速切換權限 -->
+                                <select data-vis-id="${escapeHtml(item.id)}" aria-label="切換權限" class="quick-vis-select text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-slate-600 dark:text-slate-300 focus:outline-none">
+                                    <option value="public" ${item.visibility === 'public' ? 'selected' : ''}>公開</option>
+                                    <option value="private" ${item.visibility === 'private' ? 'selected' : ''}>私人</option>
+                                    <option value="unlisted" ${item.visibility === 'unlisted' ? 'selected' : ''}>不公開</option>
+                                </select>
+                            </div>
+
+                            <h3 class="text-base font-bold leading-snug line-clamp-1" title="${escapeHtml(item.title)}">
+                                ${escapeHtml(item.title)}
+                            </h3>
+
+                            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline break-all line-clamp-1 block">
+                                ${escapeHtml(item.url)}
+                            </a>
+
+                            ${item.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(item.notes)}</p>` : ''}
+
+                            ${tagsHtml}
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1">
+                                <button data-copy-url="${escapeHtml(item.url)}" type="button" title="複製網址" class="copy-url-btn p-2 rounded-xl text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                                <button data-edit-id="${escapeHtml(item.id)}" type="button" title="編輯" class="edit-bm-btn p-2 rounded-xl text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button data-delete-id="${escapeHtml(item.id)}" type="button" title="刪除" class="delete-bm-btn p-2 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600 transition-colors">
+                                <span>前往網站</span>
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                            </a>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // 綁定卡片內快速切換權限
+            grid.querySelectorAll('.quick-vis-select').forEach(sel => {
+                sel.addEventListener('change', async () => {
+                    const id = sel.getAttribute('data-vis-id');
+                    const newVis = sel.value;
+                    if (!currentUser || !db) return;
+                    try {
+                        await updateDoc(doc(db, 'users', currentUser.uid, 'bookmarks', id), {
+                            visibility: newVis,
+                            updatedAt: Date.now()
+                        });
+                        showToast(`已切換權限為「${VISIBILITY_META[newVis].label}」`);
+                    } catch (err) {
+                        console.error('更新權限失敗:', err);
+                        showToast('更新權限失敗，請檢查 Firestore 權限規則', 'error');
+                    }
+                });
+            });
+
+            // 綁定複製網址
+            grid.querySelectorAll('.copy-url-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const url = btn.getAttribute('data-copy-url');
+                    try {
+                        await navigator.clipboard.writeText(url);
+                        showToast('已複製網址到剪貼簿');
+                    } catch (_) {
+                        const ta = document.createElement('textarea');
+                        ta.value = url;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        ta.remove();
+                        showToast('已複製網址到剪貼簿');
+                    }
+                });
+            });
+
+            // 綁定編輯
+            grid.querySelectorAll('.edit-bm-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-edit-id');
+                    const target = bookmarks.find(b => b.id === id);
+                    if (target) openBookmarkModal(target);
+                });
+            });
+
+            // 綁定刪除
+            grid.querySelectorAll('.delete-bm-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-delete-id');
+                    const target = bookmarks.find(b => b.id === id);
+                    if (!target) return;
+                    deleteTargetId = id;
+                    document.getElementById('deleteTargetTitle').textContent = `${target.title}（${target.url}）`;
+                    openModal('deleteModal');
+                });
+            });
+
+            refreshIcons();
+        }
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+            if (!deleteTargetId || !currentUser || !db) return;
+            try {
+                await deleteDoc(doc(db, 'users', currentUser.uid, 'bookmarks', deleteTargetId));
+                showToast('已刪除網站連結');
+                closeModal('deleteModal');
+            } catch (err) {
+                console.error('刪除書籤失敗:', err);
+                showToast('刪除失敗，請檢查 Firestore 權限規則', 'error');
+            }
+        });
+
+        // 初始化真實 Firebase
+        async function initFirebase(forceReinit = false) {
+            const firebaseConfigRaw = getResolvedFirebaseConfig();
+            if (!firebaseConfigRaw || !firebaseConfigRaw.apiKey) {
+                isFirebaseReady = false;
+                applyLoggedOutUI();
+                renderPricingCards('landingPricingGrid');
+                return;
+            }
+
+            try {
+                if (forceReinit) {
+                    detachUserListeners();
+                }
+                app = initializeApp(firebaseConfigRaw, forceReinit ? `app_${Date.now()}` : undefined);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                isFirebaseReady = true;
+
+                try {
+                    const redirectCred = await getRedirectResult(auth);
+                    if (redirectCred && redirectCred.user) {
+                        await ensureUserDocument(redirectCred.user);
+                        switchView('dashboard');
+                        showToast('已透過導向登入完成真實驗證');
+                    }
+                } catch (redirErr) {
+                    if (redirErr && redirErr.code) {
+                        console.warn('Redirect 登入結果提示:', redirErr.code);
+                    }
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        currentUser = user;
+                        try {
+                            await ensureUserDocument(user);
+                        } catch (docErr) {
+                            console.warn('建立會員文件提示:', docErr);
+                        }
+                        applyLoggedInUI();
+                        attachUserListeners(user.uid);
+                    } else {
+                        detachUserListeners();
+                        applyLoggedOutUI();
+                    }
+                });
+            } catch (err) {
+                isFirebaseReady = false;
+                console.error('Firebase 初始化失敗:', err);
+                showToast('Firebase 設定無效，請檢查專案金鑰設定', 'error');
+                applyLoggedOutUI();
+            }
+
+            updateAccountUI();
+            renderPricingCards('landingPricingGrid');
+        }
+
+        // 全域防禦：捕捉剩餘未處理的 Promise 拒絕
+        window.addEventListener('unhandledrejection', (event) => {
+            console.warn('捕捉到未處理的非同步錯誤:', event.reason);
+        });
+
+        initTheme();
+        refreshIcons();
+        initFirebase();
+    </script>
+</body>
+</html>
